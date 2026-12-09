@@ -50,6 +50,47 @@ describe("OpenAiCompatibleLlmProvider", () => {
     });
   });
 
+  it("sends WAV audio as an OpenAI-compatible input_audio message", async () => {
+    const fetchMock = vi.fn<typeof fetch>(
+      async () =>
+        new Response(JSON.stringify({ choices: [{ message: { content: "こんにちは" } }] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const provider = new OpenAiCompatibleLlmProvider(
+      "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      "gemini-audio-model",
+      createOpenAiCompatibleAuth("secret", undefined, undefined),
+    );
+
+    await expect(
+      provider.transcribe({ bytes: new Uint8Array([1, 2, 3]), format: "wav" }),
+    ).resolves.toBe("こんにちは");
+
+    const [, init] = fetchMock.mock.calls[0]!;
+    expect(JSON.parse(String(init?.body))).toEqual({
+      model: "gemini-audio-model",
+      messages: [
+        {
+          role: "user",
+          content: [
+            {
+              type: "text",
+              text: "Transcribe the spoken content accurately. Return only the transcript in the original language.",
+            },
+            {
+              type: "input_audio",
+              input_audio: { data: "AQID", format: "wav" },
+            },
+          ],
+        },
+      ],
+      stream: false,
+    });
+  });
+
   it("rejects incomplete or ambiguous authentication settings", () => {
     expect(() => createOpenAiCompatibleAuth(undefined, "user", undefined)).toThrow(
       "OPENAI_BASIC_AUTH_INCOMPLETE",

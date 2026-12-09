@@ -1,8 +1,20 @@
 import type { Reaction, TurnEvent } from "../protocol/events.js";
 export type ChatRole = "system" | "user" | "assistant";
+export interface ChatTextContentPart {
+  type: "text";
+  text: string;
+}
+export interface ChatAudioContentPart {
+  type: "input_audio";
+  input_audio: {
+    data: string;
+    format: "wav" | "mp3";
+  };
+}
+export type ChatContentPart = ChatTextContentPart | ChatAudioContentPart;
 export interface ChatMessage {
   role: ChatRole;
-  content: string;
+  content: string | ChatContentPart[];
 }
 export interface AudioInput {
   bytes: Uint8Array;

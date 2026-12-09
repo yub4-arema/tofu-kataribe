@@ -32,16 +32,12 @@ export class TurnService {
     yield started;
     await this.consume(started);
     try {
-      let transformed = input;
-      for (const transformer of this.deps.transformers ?? [])
-        transformed = await transformer.transform(transformed);
-      let messagesFromClient = clientMessages;
+      const messagesFromClient = await this.transformCurrentMessage(clientMessages);
       if (audioInput) {
         const transcript = await this.deps.llm.transcribe(audioInput, signal);
         const transcribed: TurnEvent = { type: "input.transcribed", turnId, text: transcript };
         yield transcribed;
         await this.consume(transcribed);
-        messagesFromClient = [...clientMessages, { role: "user", content: transcript }];
       }
       const messages: ChatMessage[] = [
         { role: "system", content: this.deps.systemPrompt },
@@ -128,5 +124,28 @@ export class TurnService {
       consumer
         .consume(event)
         .catch((error: unknown) => console.error("event_consumer_failed", error));
+  }
+
+  private async transformInput(input: string): Promise<string> {
+    let transformed = input;
+    for (const transformer of this.deps.transformers ?? [])
+      transformed = await transformer.transform(transformed);
+    return transformed;
+  }
+
+  private async transformCurrentMessage(messages: ChatMessage[]): Promise<ChatMessage[]> {
+    const current = messages.at(-1);
+    if (!current) return messages;
+    if (typeof current.content === "string")
+      return [
+        ...messages.slice(0, -1),
+        { ...current, content: await this.transformInput(current.content) },
+      ];
+    const content = await Promise.all(
+      current.content.map(async (part) =>
+        part.type === "text" ? { ...part, text: await this.transformInput(part.text) } : part,
+      ),
+    );
+    return [...messages.slice(0, -1), { ...current, content }];
   }
 }

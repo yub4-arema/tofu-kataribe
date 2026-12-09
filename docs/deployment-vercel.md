@@ -8,7 +8,7 @@ Vercel 対応は可能です。ただし、現在のコードはローカル常�
 
 Vercel は Hono アプリを自動検出できますが、認識対象のエントリーポイントから Hono アプリを default export する必要があります。現在の `src/index.ts` は `@hono/node-server` の `serve()` を実行して常駐サーバーを起動するため、Vercel Functions 用の入口とは異なります。
 
-最初の Vercel 対応は `SPEECH_PROVIDER=none` のテキスト配信を対象とします。会話履歴は現在どおりメモリ上に保持し、再起動時に消える仕様とします。
+最初の Vercel 対応は `SPEECH_PROVIDER=none` のテキスト配信を対象とします。会話履歴・記憶は kataribe が保存せず、フロントが毎回 `messages` として送信します。
 
 ## Vercel 対応チェックリスト
 
@@ -68,7 +68,7 @@ Bearer 認証と Basic 認証は同時に設定できません。Basic 認証は
 | 変数                        | 推奨値・既定値                        | 内容                                                                    |
 | --------------------------- | ------------------------------------- | ----------------------------------------------------------------------- |
 | `SYSTEM_PROMPT`             | `You are a concise Japanese AItuber.` | LLM に毎ターン渡すシステムプロンプト                                    |
-| `API_AUTH_TOKEN`            | Production では必須                   | 生成 API とセッション削除 API の Bearer トークン                        |
+| `API_AUTH_TOKEN`            | Production では必須                   | 生成 API の Bearer トークン                                             |
 | `CORS_ORIGINS`              | 利用する Web クライアントの Origin    | カンマ区切り。例: `https://app.example.com,https://preview.example.com` |
 | `RATE_LIMIT_MAX_REQUESTS`   | `30`                                  | 指定時間内に許可する IP ごとのリクエスト数。`0` 以下で無効              |
 | `RATE_LIMIT_WINDOW_SECONDS` | `60`                                  | レート制限の計測時間（秒）                                              |
@@ -155,7 +155,7 @@ curl.exe -N `
   -X POST https://<deployment-host>/v1/turns/stream `
   -H "content-type: application/json" `
   -H "authorization: Bearer <API_AUTH_TOKEN>" `
-  -d '{"sessionId":"smoke:test","input":"短く自己紹介してください。"}'
+  -d '{"sessionId":"smoke:test","messages":[{"role":"user","content":"短く自己紹介してください。"}]}'
 ```
 
 確認項目:

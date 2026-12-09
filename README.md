@@ -23,20 +23,19 @@ On PowerShell, use `Copy-Item .env.example .env` instead of `cp`. Configure the 
 
 ## API
 
-- `POST /v1/turns/stream` streams NDJSON turn events for `{ "sessionId": "discord:guild:channel", "input": "こんにちは" }`.
+- `POST /v1/turns/stream` accepts the client-managed conversation as JSON, or the current and previous WAV/MP3 recordings as multipart form data, and streams NDJSON turn events.
 - `GET /v1/audio/:id` returns temporary WAV audio.
 - `GET /v1/health` returns LLM, selected speech provider, and uptime without secrets.
-- `DELETE /v1/sessions/:sessionId` clears volatile in-memory history.
 
 ## Connecting another service
 
-Other services use kataribe as an HTTP streaming API. Send a stable `sessionId` and the user's text to `POST /v1/turns/stream`, then process each newline-delimited JSON event as it arrives.
+Other services use kataribe as a stateless HTTP streaming API. The client sends all conversation messages needed for the current turn; kataribe does not retain them between requests.
 
 ```sh
 curl -N -X POST http://localhost:3001/v1/turns/stream \
   -H 'content-type: application/json' \
   -H 'authorization: Bearer YOUR_API_AUTH_TOKEN' \
-  -d '{"sessionId":"discord:guild:channel","input":"こんにちは"}'
+  -d '{"sessionId":"discord:guild:channel","messages":[{"role":"user","content":"こんにちは"}]}'
 ```
 
 The authorization header is only required when `API_AUTH_TOKEN` is configured. Keep this token on the server side; do not embed it in browser JavaScript. Robust Node.js streaming code, browser proxy guidance, Bot/Webhook patterns, event handling, audio URL handling, and error behavior are documented in [docs/integration.md](./docs/integration.md).
@@ -55,7 +54,7 @@ The matching production commands are `pnpm start:none`, `pnpm start:local`, and 
 
 ## LLM providers
 
-The LLM adapter uses the OpenAI-compatible streaming Chat Completions format. Set a full `/v1/chat/completions` URL and model name to switch providers.
+The LLM adapter uses the OpenAI-compatible Chat Completions format. Set a full `/v1/chat/completions` URL and model name to switch providers. WAV/MP3 input additionally requires a model that supports the `input_audio` content part.
 
 For an Ollama server behind Basic authentication:
 
@@ -74,14 +73,14 @@ For a provider using Bearer authentication, set `OPENAI_API_KEY` instead and lea
 ```sh
 curl -N -X POST http://localhost:3001/v1/turns/stream \
   -H 'content-type: application/json' \
-  -d '{"sessionId":"local:demo","input":"こんにちは"}'
+  -d '{"sessionId":"local:demo","messages":[{"role":"user","content":"こんにちは"}]}'
 ```
 
 Do not parse each network chunk as one JSON value: one JSON line may be split across chunks. Use the buffered parser in [docs/integration.md](./docs/integration.md).
 
 ## Operations
 
-On a Mac mini, keep only this Node process under `launchd`; manage VOICEVOX separately. The current deployment assumes one replica, and conversation history is cleared when the process restarts.
+On a Mac mini, keep only this Node process under `launchd`; manage VOICEVOX separately. Conversation history and memory belong to the client and are never persisted by kataribe.
 
 ## Checks
 

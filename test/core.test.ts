@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ReactionTagParser } from "../src/core/reaction-parser.js";
 import { SentenceSplitter } from "../src/core/sentence-splitter.js";
-import { InMemoryConversationStore, SessionQueue } from "../src/core/store.js";
+import { SessionQueue } from "../src/core/store.js";
 
 describe("ReactionTagParser", () => {
   it("removes split reaction tags", () => {
@@ -22,17 +22,6 @@ describe("SentenceSplitter", () => {
     const splitter = new SentenceSplitter();
     expect(splitter.push("あ。い!う\nえ")).toEqual(["あ。", "い!", "う"]);
     expect(splitter.flush()).toEqual(["え"]);
-  });
-});
-
-describe("InMemoryConversationStore", () => {
-  it("keeps the message limit and deletes sessions", async () => {
-    const store = new InMemoryConversationStore(2);
-    await store.appendTurn("s", "u1", "a1");
-    await store.appendTurn("s", "u2", "a2");
-    expect(await store.get("s")).toHaveLength(2);
-    await store.delete("s");
-    expect(await store.get("s")).toEqual([]);
   });
 });
 

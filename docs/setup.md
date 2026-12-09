@@ -81,6 +81,18 @@ OPENAI_BASIC_PASSWORD=your-password
 
 `OPENAI_API_KEY` と Basic 認証は同時に設定できません。Basic 認証は username と password の両方が必要です。
 
+音声入力には `input_audio` を扱える OpenAI 互換モデルが必要です。Gemini の OpenAI 互換エンドポイントを使う例:
+
+```dotenv
+OPENAI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/chat/completions
+OPENAI_MODEL=音声入力に対応するGeminiモデル
+OPENAI_API_KEY=your-gemini-api-key
+OPENAI_BASIC_USERNAME=
+OPENAI_BASIC_PASSWORD=
+```
+
+テキストだけを扱えるモデルを設定した場合、テキストターンは利用できますが、音声ターンは `LLM_AUDIO_400` などの `turn.error` になります。
+
 ## 5. kataribe API を設定する
 
 ローカル確認用の例です。
@@ -101,7 +113,7 @@ MAX_CONCURRENT_TURNS=4
 | --------------------------- | --------------------------------------------------------------- |
 | `PORT`                      | kataribe が待ち受けるポート。既定は `3001`                      |
 | `SYSTEM_PROMPT`             | LLM に毎ターン渡す基本指示                                      |
-| `API_AUTH_TOKEN`            | 生成・セッション削除 API の Bearer トークン。空なら認証を無効化 |
+| `API_AUTH_TOKEN`            | 生成 API の Bearer トークン。空なら認証を無効化                 |
 | `CORS_ORIGINS`              | ブラウザーから直接呼ぶことを許可する Origin。複数はカンマ区切り |
 | `RATE_LIMIT_MAX_REQUESTS`   | IP ごとの時間枠内リクエスト上限。`0` 以下なら無効               |
 | `RATE_LIMIT_WINDOW_SECONDS` | レート制限の時間枠                                              |
@@ -210,10 +222,23 @@ curl.exe -N `
   -X POST http://localhost:3001/v1/turns/stream `
   -H "content-type: application/json" `
   -H "authorization: Bearer local-development-token" `
-  -d '{"sessionId":"local:setup","input":"短く自己紹介してください。"}'
+  -d '{"sessionId":"local:setup","messages":[{"role":"user","content":"短く自己紹介してください。"}]}'
 ```
 
 `API_AUTH_TOKEN` を空にした場合は `authorization` ヘッダーを省略できます。成功時は `turn.started`、`text.delta`、`sentence.ready`、`turn.completed` などが 1 行 1 JSON で順次表示されます。
+
+音声入力を確認する場合は、音声入力対応モデルを設定して WAV または MP3 を送ります。
+
+```powershell
+curl.exe -N `
+  -X POST http://localhost:3001/v1/turns/stream `
+  -H "authorization: Bearer local-development-token" `
+  -F "sessionId=local:audio" `
+  -F 'messages=[{"role":"user","content":[{"type":"input_audio","audioId":"current"}]}]' `
+  -F "audio.current=@sample.wav;type=audio/wav"
+```
+
+成功時は `turn.started` の次に `input.transcribed` が返り、その後に通常の応答イベントが続きます。次のターンでは、フロントがこの音声メッセージと `audio.current` に相当する元ファイルも履歴として再送します。入力音声と文字化結果はサーバーへ保存されません。
 
 ## 9. ビルド版を確認する
 

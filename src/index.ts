@@ -11,7 +11,6 @@ import {
 } from "./adapters/speech/providers.js";
 import { FileAudioStorage } from "./adapters/storage/file-audio-storage.js";
 import { env } from "./config.js";
-import { InMemoryConversationStore } from "./core/store.js";
 const llm = new OpenAiCompatibleLlmProvider(
   process.env.OPENAI_BASE_URL ?? "http://localhost:11434/v1/chat/completions",
   process.env.OPENAI_MODEL ?? "gpt-4o-mini",
@@ -35,7 +34,6 @@ const speech =
 const app = createApp({
   llm,
   speech,
-  store: new InMemoryConversationStore(),
   audio: new FileAudioStorage(),
   systemPrompt: env.systemPrompt,
   authToken: env.authToken,
